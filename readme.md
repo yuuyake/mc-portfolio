@@ -1,0 +1,23 @@
+# A Minecraft Portfolio 
+
+1. Fork the repo
+2. Edit `config.json` with your Minecraft username, bio, and link
+3. Enable **GitHub Pages** (`Settings` → `Pages` → `Deploy from a branch` → `main`)
+4. Share your portfolio link!
+
+## `config.json`
+
+```json
+{
+  "username": "player",
+  "title": "Player",
+  "SocialURL": "https://yuuyake.github.io",
+  "aboutTitle": "About me :",
+  "bio": [
+    "Yo Line 1",
+    "Line 2 (u can add more)"
+  ],
+  "heldItem": "ender_pearl",
+  "time": "day",
+  "renderChunks": 12
+}
