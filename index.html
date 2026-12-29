@@ -18,7 +18,6 @@
         "My fav GM is UHC and i mainly play on pyphq."
       ],
       "heldItem": "diamond_sword",
-      "cape": "auto",
       "time": "night",
       "renderChunks": 6
     }
@@ -171,7 +170,7 @@
   <script>
     (async function bootPortfolio() {
       /* ==========================================================
-         1. LOAD CONFIGURATION
+         1. LOAD SIMPLIFIED JSON CONFIG (./config.json -> inline fallback)
          ========================================================== */
       let cfg = {};
       try {
@@ -185,19 +184,20 @@
           const externalCfg = await res.json();
           cfg = { ...cfg, ...externalCfg };
         }
-      } catch {}
+      } catch {
+        // Fallback to inline JSON when opened directly via file://
+      }
 
-      const MC_USERNAME = String(cfg.username || "Flazu27").trim();
+      const MC_USERNAME = String(cfg.username || "Steve").trim();
       const DISPLAY_TITLE = String(cfg.title || MC_USERNAME);
-      const SOCIAL_URL = String(cfg.SocialURL || cfg.socialURL || "").trim();
+      const SOCIAL_URL = String(cfg.SocialURL || cfg.socialURL || cfg.socialUrl || "").trim();
       const ABOUT_TITLE = String(cfg.aboutTitle || "About me :");
       const HELD_ITEM = String(cfg.heldItem || "diamond_sword").trim().toLowerCase();
-      const CAPE_SETTING = String(cfg.cape ?? "auto").trim().toLowerCase();
       const IS_DAY = String(cfg.time || "night").toLowerCase() === "day";
       const RENDER_CHUNKS = Math.max(2, Math.min(10, Number(cfg.renderChunks) || 6));
 
       /* ==========================================================
-         2. HARDCODED SIGN CORE & INTEGRITY COUPLING
+         2. HARDCODED SIGN CORE & TAMPER-BREAK ENGINE COUPLING
          ========================================================== */
       const _SIGN_CORE = Object.freeze({
         l1: String.fromCharCode(77,97,100,101,32,98,121,32,84,101,99,104,110,111),
@@ -221,7 +221,9 @@
 
       function _breakEverything() {
         try {
-          while (scene && scene.children.length) scene.remove(scene.children[0]);
+          while (scene && scene.children.length) {
+            scene.remove(scene.children[0]);
+          }
           if (renderer) {
             renderer.setAnimationLoop(null);
             renderer.dispose();
@@ -249,7 +251,7 @@
       const WORLD_R = FOG_END;
 
       /* ==========================================================
-         3. POPULATE UI
+         3. POPULATE UI FROM JSON
          ========================================================== */
       document.title = DISPLAY_TITLE;
       document.getElementById("favicon").href = `https://mc-heads.net/avatar/${encodeURIComponent(MC_USERNAME)}/64`;
@@ -268,7 +270,7 @@
       });
 
       /* ==========================================================
-         4. THREE.JS SCENE SETUP
+         4. THREE.JS SCENE & SKY
          ========================================================== */
       const MC_ASSET_BASE = "https://assets.mcasset.cloud/1.21.4/assets/minecraft/textures/";
       const canvas = document.getElementById("world");
@@ -278,6 +280,20 @@
       renderer.outputEncoding = THREE.sRGBEncoding;
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+      function updateFaviconFromSkin(skinCanvas) {
+        const fav = document.createElement("canvas");
+        fav.width = 64;
+        fav.height = 64;
+        const ctx = fav.getContext("2d");
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(skinCanvas, 8, 8, 8, 8, 0, 0, 64, 64);
+        if (skinCanvas.height === 64) {
+          ctx.drawImage(skinCanvas, 40, 8, 8, 8, 0, 0, 64, 64);
+        }
+        const link = document.getElementById("favicon");
+        if (link) link.href = fav.toDataURL("image/png");
+      }
 
       const skyColor = IS_DAY ? 0x7cb3ff : 0x070d1d;
       const scene = new THREE.Scene();
@@ -358,7 +374,7 @@
       }
 
       /* ==========================================================
-         5. ORIGINAL MINECRAFT BLOCK TEXTURES
+         5. ORIGINAL MINECRAFT TEXTURES
          ========================================================== */
       function loadCORSImage(url) {
         return new Promise((resolve, reject) => {
@@ -427,8 +443,24 @@
       const oakSignObj = createCanvasTex((c) => {
         c.fillStyle = "#9c7946";
         c.fillRect(0, 0, 64, 32);
-        noiseFallback(c, ["#a3804c", "#997643", "#ae8b56"], 2, 14, 0, 52);
+        const stripColors = [
+          ["#a3804c", "#997643", "#ae8b56"],
+          ["#8d6b3b", "#836234", "#987542"],
+          ["#a17e4a", "#947240", "#ac8954"],
+          ["#876536", "#7c5b2f", "#926f3e"]
+        ];
+        for (let strip = 0; strip < 4; strip++) {
+          const y0 = 2 + strip * 3;
+          noiseFallback(c, stripColors[strip], y0, y0 + 3, 0, 52);
+          if (strip > 0) {
+            c.fillStyle = "#705127";
+            c.fillRect(0, y0, 52, 1);
+          }
+        }
+        noiseFallback(c, ["#997643", "#8d6b3b"], 0, 2, 2, 50);
         noiseFallback(c, ["#6a4c25", "#5c401e", "#76562b"], 14, 30, 0, 8);
+        c.fillStyle = "#3f2b12";
+        c.fillRect(0, 16, 8, 2);
       }, 64, 32);
 
       const torchObj = createCanvasTex((c) => {
@@ -439,6 +471,22 @@
         c.fillRect(7, 7, 2, 1);
         c.fillStyle = "#6e4c29";
         c.fillRect(7, 8, 2, 8);
+        c.fillStyle = "#8a6236";
+        c.fillRect(7, 10, 1, 3);
+      });
+      const poppyObj = createCanvasTex((c) => {
+        c.clearRect(0, 0, 16, 16);
+        c.fillStyle = "#3f8c27";
+        c.fillRect(7, 7, 2, 9);
+        c.fillStyle = "#e11d48";
+        c.fillRect(5, 2, 6, 5);
+      });
+      const dandelionObj = createCanvasTex((c) => {
+        c.clearRect(0, 0, 16, 16);
+        c.fillStyle = "#3f8c27";
+        c.fillRect(7, 8, 2, 8);
+        c.fillStyle = "#facc15";
+        c.fillRect(5, 3, 6, 5);
       });
 
       (async () => {
@@ -495,6 +543,8 @@
           if (typeof redrawSignTexture === "function") redrawSignTexture();
         });
         bindDirect("block/torch.png", torchObj);
+        bindDirect("block/poppy.png", poppyObj);
+        bindDirect("block/dandelion.png", dandelionObj);
       })();
 
       const boxGeo = new THREE.BoxGeometry(1, 1, 1);
@@ -518,12 +568,30 @@
         new THREE.MeshLambertMaterial({ map: logSideObj.tex }),
         new THREE.MeshLambertMaterial({ map: logSideObj.tex })
       ];
-      const matLeaves = new THREE.MeshLambertMaterial({ map: leavesObj.tex, alphaTest: 0.5, side: THREE.DoubleSide });
-      const matWater = new THREE.MeshLambertMaterial({ map: waterObj.tex, transparent: true, opacity: 0.82 });
+      const matLeaves = new THREE.MeshLambertMaterial({
+        map: leavesObj.tex,
+        alphaTest: 0.5,
+        side: THREE.DoubleSide
+      });
+      const matWater = new THREE.MeshLambertMaterial({
+        map: waterObj.tex,
+        transparent: true,
+        opacity: 0.82
+      });
       const matGlow = new THREE.MeshBasicMaterial({ map: glowObj.tex });
+      const matPoppy = new THREE.MeshLambertMaterial({
+        map: poppyObj.tex,
+        alphaTest: 0.5,
+        side: THREE.DoubleSide
+      });
+      const matDandelion = new THREE.MeshLambertMaterial({
+        map: dandelionObj.tex,
+        alphaTest: 0.5,
+        side: THREE.DoubleSide
+      });
 
       /* ==========================================================
-         6. PROCEDURAL WORLD GENERATION
+         6. PROCEDURAL WORLD GENERATION & BACKGROUND GLOWSTONE
          ========================================================== */
       const WALK_START_X = PLAYER_X + 5.2;
       const WALK_START_Z = PLAYER_Z - 0.35;
@@ -577,13 +645,80 @@
         return inBounds[idx] ? heightMap[idx] : fallback;
       }
 
-      const SIGN_BLOCK_X = -3;
-      const SIGN_BLOCK_Z = -10;
-      const SIGN_GROUND_Y = getH(SIGN_BLOCK_X, SIGN_BLOCK_Z, 4);
+      function getDefaultCameraPose() {
+        const isMobile = window.innerWidth <= 820;
+        return {
+          camX: isMobile ? PLAYER_X - 0.6 : PLAYER_X - 1.55,
+          camY: isMobile ? OVERLOOK_Y + 2.3 : OVERLOOK_Y + 1.85,
+          camZ: isMobile ? PLAYER_Z + 6.6 : PLAYER_Z + 5.1,
+          lookX: isMobile ? PLAYER_X - 0.6 : PLAYER_X - 1.45,
+          lookY: isMobile ? OVERLOOK_Y + 1.9 : OVERLOOK_Y + 1.55,
+          lookZ: PLAYER_Z
+        };
+      }
+
+      const initPose = getDefaultCameraPose();
+      camera.position.set(initPose.camX, initPose.camY, initPose.camZ);
+      const currentLookAt = new THREE.Vector3(initPose.lookX, initPose.lookY, initPose.lookZ);
+      camera.lookAt(currentLookAt);
+      camera.updateMatrixWorld();
+
+      const glowLanterns = [];
+      for (let x = -WORLD_R; x <= WORLD_R; x++) {
+        for (let z = -WORLD_R; z <= WORLD_R; z++) {
+          const idx = (x + WORLD_R) * GRID_SIZE + (z + WORLD_R);
+          if (!inBounds[idx]) continue;
+          const h = heightMap[idx];
+          if (h <= WATER_LEVEL + 1 || h >= 10) continue;
+
+          const nearWalkway =
+            x >= PLAYER_X - 3 &&
+            x <= WALK_START_X + 3 &&
+            z >= PLAYER_Z - 3 &&
+            z <= PLAYER_Z + 3;
+          const distToPlayer = Math.hypot(x - PLAYER_X, z - PLAYER_Z);
+          const hash = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;
+
+          if (!nearWalkway && hash < 0.004 && distToPlayer > 7 && distToPlayer < 35) {
+            glowLanterns.push({ x, h, z });
+          }
+        }
+      }
+
+      let targetGlow = null;
+      let bestScore = Infinity;
+      glowLanterns.forEach((g) => {
+        const p = new THREE.Vector3(g.x, g.h + 2, g.z).project(camera);
+        if (p.z < 1 && g.z < 0 && p.x >= -0.68 && p.x <= 0.15) {
+          const dist = Math.hypot(g.x - camera.position.x, g.z - camera.position.z);
+          if (dist < bestScore) {
+            bestScore = dist;
+            targetGlow = g;
+          }
+        }
+      });
+      if (!targetGlow && glowLanterns.length) {
+        targetGlow = glowLanterns[0];
+      }
+
+      const SIGN_BLOCK_X = targetGlow ? targetGlow.x + 1 : -3;
+      const SIGN_BLOCK_Z = targetGlow ? targetGlow.z : -10;
+      const SIGN_GROUND_Y = getH(SIGN_BLOCK_X, SIGN_BLOCK_Z, targetGlow ? targetGlow.h : 4);
 
       const buckets = {
-        grass: [], dirt: [], stone: [], sand: [], log: [], leaves: [], water: [], glow: []
+        grass: [],
+        dirt: [],
+        stone: [],
+        sand: [],
+        log: [],
+        leaves: [],
+        water: [],
+        glow: [],
+        poppies: [],
+        dandelions: []
       };
+
+      let lanternCount = 0;
 
       for (let x = -WORLD_R; x <= WORLD_R; x++) {
         for (let z = -WORLD_R; z <= WORLD_R; z++) {
@@ -612,19 +747,48 @@
             if (h >= 11) buckets.stone.push([x, h, z]);
             else buckets.grass.push([x, h, z]);
 
-            const nearWalkway = x >= PLAYER_X - 3 && x <= WALK_START_X + 3 && z >= PLAYER_Z - 3 && z <= PLAYER_Z + 3;
+            const nearWalkway =
+              x >= PLAYER_X - 3 &&
+              x <= WALK_START_X + 3 &&
+              z >= PLAYER_Z - 3 &&
+              z <= PLAYER_Z + 3;
+            const nearSign =
+              Math.abs(x - SIGN_BLOCK_X) <= 1 &&
+              z >= SIGN_BLOCK_Z - 1 &&
+              z <= SIGN_BLOCK_Z + 3;
             const distToPlayer = Math.hypot(x - PLAYER_X, z - PLAYER_Z);
             const hash = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;
 
             if (!nearWalkway && h < 10 && hash < 0.004 && distToPlayer > 7 && distToPlayer < 35) {
               buckets.log.push([x, h + 1, z]);
               buckets.glow.push([x, h + 2, z]);
-            } else if (!nearWalkway && h < 10 && hash > 0.985 && Math.hypot(x, z) < WORLD_R - 4) {
+              if (lanternCount < 5 || (targetGlow && x === targetGlow.x && z === targetGlow.z)) {
+                const isSignGlow = targetGlow && x === targetGlow.x && z === targetGlow.z;
+                const pLight = new THREE.PointLight(0xffcf70, isSignGlow ? 2.4 : 2.0, 12);
+                pLight.position.set(x + 0.75, h + 2.2, z + 1.35);
+                scene.add(pLight);
+                lanternCount++;
+              }
+            } else if (
+              !nearWalkway &&
+              !nearSign &&
+              h < 10 &&
+              hash > 0.985 &&
+              !(x > -2 && x < 5 && z > 2 && z < 8) &&
+              Math.hypot(x, z) < WORLD_R - 4
+            ) {
               const trunkH = 3 + Math.floor((hash * 100) % 2);
               for (let ty = 1; ty <= trunkH; ty++) buckets.log.push([x, h + ty, z]);
               const topY = h + trunkH;
               for (let lx = -2; lx <= 2; lx++) {
                 for (let lz = -2; lz <= 2; lz++) {
+                  if (
+                    Math.abs(x + lx - SIGN_BLOCK_X) <= 1 &&
+                    z + lz >= SIGN_BLOCK_Z &&
+                    z + lz <= SIGN_BLOCK_Z + 3
+                  ) {
+                    continue;
+                  }
                   for (let ly = 0; ly <= 2; ly++) {
                     if (ly === 2 && Math.abs(lx) + Math.abs(lz) > 2) continue;
                     if (Math.abs(lx) === 2 && Math.abs(lz) === 2 && ly === 1) continue;
@@ -633,6 +797,10 @@
                   }
                 }
               }
+            } else if (!nearWalkway && !nearSign && h < 10 && hash > 0.91 && hash <= 0.94) {
+              buckets.poppies.push([x, h + 1, z]);
+            } else if (!nearWalkway && !nearSign && h < 10 && hash > 0.88 && hash <= 0.91) {
+              buckets.dandelions.push([x, h + 1, z]);
             }
           }
         }
@@ -653,6 +821,26 @@
         scene.add(mesh);
       }
 
+      function addFlowers(positions, mat) {
+        if (!positions.length) return;
+        const planeGeo = new THREE.PlaneGeometry(0.85, 0.85);
+        const mesh = new THREE.InstancedMesh(planeGeo, mat, positions.length * 2);
+        const dummy = new THREE.Object3D();
+        let idx = 0;
+        positions.forEach(([x, y, z]) => {
+          dummy.position.set(x, y - 0.08, z);
+          dummy.rotation.y = Math.PI / 4;
+          dummy.updateMatrix();
+          mesh.setMatrixAt(idx++, dummy.matrix);
+
+          dummy.rotation.y = -Math.PI / 4;
+          dummy.updateMatrix();
+          mesh.setMatrixAt(idx++, dummy.matrix);
+        });
+        mesh.instanceMatrix.needsUpdate = true;
+        scene.add(mesh);
+      }
+
       addInstanced(buckets.grass, matGrass);
       addInstanced(buckets.dirt, matDirt);
       addInstanced(buckets.stone, matStone);
@@ -661,25 +849,91 @@
       addInstanced(buckets.leaves, matLeaves);
       addInstanced(buckets.water, matWater, true, false);
       addInstanced(buckets.glow, matGlow, false, false);
+      addFlowers(buckets.poppies, matPoppy);
+      addFlowers(buckets.dandelions, matDandelion);
 
       /* ==========================================================
-         7. TORCHES & LIGHTING
+         7. MINECRAFT TORCHES NEAR THE SPOT
          ========================================================== */
+      function makeTorchGlowSpriteTex() {
+        const c = document.createElement("canvas");
+        c.width = 32;
+        c.height = 32;
+        const ctx = c.getContext("2d");
+        const g = ctx.createRadialGradient(16, 16, 1, 16, 16, 15);
+        g.addColorStop(0.0, "rgba(255, 225, 130, 0.9)");
+        g.addColorStop(0.4, "rgba(255, 155, 45, 0.38)");
+        g.addColorStop(1.0, "rgba(255, 120, 20, 0.0)");
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 32, 32);
+        return new THREE.CanvasTexture(c);
+      }
+
+      const torchGlowTex = makeTorchGlowSpriteTex();
+      const torchLights = [];
+
+      function mapTorchBoxUV(geo, u, v, w, h, d) {
+        const uvAttr = geo.attributes.uv;
+        const u0 = u / 16 + 0.001;
+        const u1 = (u + w) / 16 - 0.001;
+        const v1 = 1 - v / 16 - 0.001;
+        const v0 = 1 - (v + h) / 16 + 0.001;
+        for (let f = 0; f < 6; f++) {
+          const i = f * 4;
+          if (f === 2 || f === 3) {
+            const capV1 = 1 - v / 16 - 0.001;
+            const capV0 = 1 - (v + d) / 16 + 0.001;
+            uvAttr.setXY(i + 0, u0, capV1);
+            uvAttr.setXY(i + 1, u1, capV1);
+            uvAttr.setXY(i + 2, u0, capV0);
+            uvAttr.setXY(i + 3, u1, capV0);
+          } else {
+            uvAttr.setXY(i + 0, u0, v1);
+            uvAttr.setXY(i + 1, u1, v1);
+            uvAttr.setXY(i + 2, u0, v0);
+            uvAttr.setXY(i + 3, u1, v0);
+          }
+        }
+        uvAttr.needsUpdate = true;
+      }
+
       function placeMinecraftTorch(x, groundY, z) {
         const group = new THREE.Group();
         group.position.set(x, groundY, z);
-        const shaft = new THREE.Mesh(new THREE.BoxGeometry(2 * PX, 8 * PX, 2 * PX), new THREE.MeshLambertMaterial({ map: torchObj.tex }));
+
+        const shaftGeo = new THREE.BoxGeometry(2 * PX, 8 * PX, 2 * PX);
+        mapTorchBoxUV(shaftGeo, 7, 8, 2, 8, 2);
+        const shaft = new THREE.Mesh(shaftGeo, new THREE.MeshLambertMaterial({ map: torchObj.tex }));
         shaft.position.y = 4 * PX;
+        shaft.castShadow = true;
         group.add(shaft);
 
-        const flame = new THREE.Mesh(new THREE.BoxGeometry(2 * PX, 2 * PX, 2 * PX), new THREE.MeshBasicMaterial({ map: torchObj.tex }));
+        const flameGeo = new THREE.BoxGeometry(2 * PX, 2 * PX, 2 * PX);
+        mapTorchBoxUV(flameGeo, 7, 6, 2, 2, 2);
+        const flame = new THREE.Mesh(flameGeo, new THREE.MeshBasicMaterial({ map: torchObj.tex }));
         flame.position.y = 9 * PX;
         group.add(flame);
 
-        const light = new THREE.PointLight(0xffa947, IS_DAY ? 0.7 : 2.2, 13, 1.35);
+        const glowSprite = new THREE.Sprite(
+          new THREE.SpriteMaterial({
+            map: torchGlowTex,
+            transparent: true,
+            opacity: IS_DAY ? 0.25 : 0.55,
+            depthWrite: false,
+            blending: THREE.AdditiveBlending
+          })
+        );
+        glowSprite.position.y = 9.5 * PX;
+        glowSprite.scale.set(0.42, 0.42, 1);
+        group.add(glowSprite);
+
+        const baseInt = IS_DAY ? 0.85 : 2.35;
+        const light = new THREE.PointLight(0xffa947, baseInt, 13, 1.35);
         light.position.set(0, 11 * PX, 0);
         group.add(light);
+
         scene.add(group);
+        torchLights.push({ light, glowSprite, baseInt, phase: torchLights.length * 2.1 });
       }
 
       placeMinecraftTorch(PLAYER_X - 1.55, OVERLOOK_Y + 0.5, PLAYER_Z + 1.15);
@@ -687,7 +941,7 @@
       placeMinecraftTorch(PLAYER_X - 0.85, OVERLOOK_Y + 0.5, PLAYER_Z - 1.55);
 
       /* ==========================================================
-         8. HARDCODED OAK SIGN
+         8. HARDCODED OFFICIAL MINECRAFT SIGN (Tampering breaks everything)
          ========================================================== */
       const SIGN_SCALE = 2 / 3;
       const S_PX = PX * SIGN_SCALE;
@@ -698,6 +952,7 @@
         const uvAttr = geo.attributes.uv;
         const epsU = 0.002 / texW;
         const epsV = 0.002 / texH;
+
         const regions = [
           [u + ud + uw, v + ud, ud, uh],
           [u, v + ud, ud, uh],
@@ -706,6 +961,7 @@
           [u + ud, v + ud, uw, uh],
           [u + ud + uw + ud, v + ud, uw, uh]
         ];
+
         regions.forEach(([px, py, pw, ph], faceIdx) => {
           if (keepFrontFullUV && faceIdx === 4) return;
           const u0 = px / texW + epsU;
@@ -734,46 +990,61 @@
       let isHoveringSign = false;
       let isZoomedSign = false;
 
+      function fitMinecraftFontSize(text, candidates, maxWidth) {
+        for (const size of candidates) {
+          signCtx.font = `${size}px "Minecraft", monospace`;
+          if (signCtx.measureText(text).width <= maxWidth) return size;
+        }
+        return candidates[candidates.length - 1];
+      }
+
       function redrawSignTexture() {
         const w = signCanvas.width;
         const h = signCanvas.height;
+
         signCtx.imageSmoothingEnabled = false;
         signCtx.clearRect(0, 0, w, h);
         signCtx.drawImage(oakSignObj.canvas, 2, 2, 24, 12, 0, 0, w, h);
+
         signCtx.textBaseline = "middle";
 
-        signCtx.font = '56px "Minecraft", monospace';
+        const size1 = fitMinecraftFontSize(_SIGN_CORE.l1, [72, 64, 56], w - 48);
+        signCtx.font = `${size1}px "Minecraft", monospace`;
         signCtx.textAlign = "center";
         signCtx.fillStyle = "#000000";
         signCtx.fillText(_SIGN_CORE.l1, w / 2, 118);
 
-        const prefix = _SIGN_CORE.l2a;
-        const githubPart = _SIGN_CORE.l2b;
-        signCtx.font = '48px "Minecraft", monospace';
+        const size2 = fitMinecraftFontSize(_SIGN_CORE.l2a + _SIGN_CORE.l2b, [64, 56, 48], w - 40);
+        signCtx.font = `${size2}px "Minecraft", monospace`;
         signCtx.textAlign = "left";
 
-        const wPrefix = signCtx.measureText(prefix).width;
-        const wGithub = signCtx.measureText(githubPart).width;
+        const wPrefix = signCtx.measureText(_SIGN_CORE.l2a).width;
+        const wGithub = signCtx.measureText(_SIGN_CORE.l2b).width;
         const startX = (w - (wPrefix + wGithub)) / 2;
 
         signCtx.fillStyle = "#000000";
-        signCtx.fillText(prefix, startX, 260);
+        signCtx.fillText(_SIGN_CORE.l2a, startX, 260);
 
-        const gGithub = signCtx.createLinearGradient(0, 260 - 24, 0, 260 + 24);
+        const gGithub = signCtx.createLinearGradient(0, 260 - size2 * 0.45, 0, 260 + size2 * 0.45);
         gGithub.addColorStop(0.0, "#ffffff");
         gGithub.addColorStop(1.0, "#000000");
         signCtx.fillStyle = gGithub;
-        signCtx.fillText(githubPart, startX + wPrefix, 260);
+        signCtx.fillText(_SIGN_CORE.l2b, startX + wPrefix, 260);
 
         if (isZoomedSign && isHoveringSign) {
           signCtx.fillStyle = "#000000";
           signCtx.fillRect(Math.round(startX + wPrefix), 300, Math.round(wGithub), 5);
         }
+
         signFrontTex.needsUpdate = true;
       }
 
       const signGroup = new THREE.Group();
       signGroup.position.set(SIGN_BLOCK_X + 0.15, SIGN_GROUND_Y + 0.5, SIGN_BLOCK_Z + 0.15);
+      signGroup.rotation.y = Math.atan2(
+        camera.position.x - signGroup.position.x,
+        camera.position.z - signGroup.position.z
+      );
       scene.add(signGroup);
 
       const signEntityMat = new THREE.MeshLambertMaterial({ map: oakSignObj.tex });
@@ -783,23 +1054,51 @@
       applySignEntityUV(signPostGeo, 2, 14, 2, 0, 14, false);
       const signPost = new THREE.Mesh(signPostGeo, signEntityMat);
       signPost.position.y = 7 * S_PX;
+      signPost.castShadow = true;
+      signPost.receiveShadow = true;
       signGroup.add(signPost);
 
       const signBoardGeo = new THREE.BoxGeometry(24 * S_PX, 12 * S_PX, 2 * S_PX);
       applySignEntityUV(signBoardGeo, 24, 12, 2, 0, 0, true);
-      const signBoard = new THREE.Mesh(signBoardGeo, [
-        signEntityMat, signEntityMat, signEntityMat, signEntityMat, signFrontMat, signEntityMat
-      ]);
+      const signBoardMaterials = [
+        signEntityMat,
+        signEntityMat,
+        signEntityMat,
+        signEntityMat,
+        signFrontMat,
+        signEntityMat
+      ];
+      const signBoard = new THREE.Mesh(signBoardGeo, signBoardMaterials);
       signBoard.position.y = 20 * S_PX;
+      signBoard.castShadow = true;
+      signBoard.receiveShadow = true;
       signGroup.add(signBoard);
 
       const signInteractiveMeshes = [signBoard, signPost];
+
       redrawSignTexture();
-      if (document.fonts?.ready) document.fonts.ready.then(redrawSignTexture);
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(redrawSignTexture);
+        document.fonts.load('64px "Minecraft"').then(redrawSignTexture).catch(() => {});
+      }
 
       function verifySignIntegrity() {
-        const sumOk = _signChecksum(`${_SIGN_CORE.l1}|${_SIGN_CORE.l2a}|${_SIGN_CORE.l2b}|${_SIGN_CORE.url}`) === _EXPECTED_SUM;
-        const treeOk = signGroup?.parent === scene && signGroup.visible && signBoard.parent === signGroup && signBoard.visible;
+        const sumOk =
+          _signChecksum(`${_SIGN_CORE.l1}|${_SIGN_CORE.l2a}|${_SIGN_CORE.l2b}|${_SIGN_CORE.url}`) === _EXPECTED_SUM;
+        const treeOk =
+          typeof signGroup !== "undefined" &&
+          signGroup.parent === scene &&
+          signGroup.visible === true &&
+          signGroup.scale.x >= 0.99 &&
+          signGroup.scale.y >= 0.99 &&
+          signGroup.scale.z >= 0.99 &&
+          signBoard.parent === signGroup &&
+          signBoard.visible === true &&
+          signPost.parent === signGroup &&
+          signPost.visible === true &&
+          signBoard.material[4] === signFrontMat &&
+          signFrontMat.map === signFrontTex;
+
         if (!sumOk || !treeOk) {
           _breakEverything();
           return false;
@@ -808,7 +1107,7 @@
       }
 
       /* ==========================================================
-         9. 3D SKIN LAYERS + 3D ANIMATED CAPE + HELD ITEM
+         9. 3D SKIN LAYERS PLAYER MODEL + CUSTOMIZABLE HELD ITEM
          ========================================================== */
       const playerRoot = new THREE.Group();
       const WALK_ANGLE = Math.atan2(PLAYER_X - WALK_START_X, PLAYER_Z - WALK_START_Z);
@@ -819,116 +1118,30 @@
       scene.add(playerRoot);
 
       const interactiveMeshes = [];
-      let headGroup, rightArmGroup, leftArmGroup, rightLegGroup, leftLegGroup, capeGroup;
+      let headGroup, rightArmGroup, leftArmGroup, rightLegGroup, leftLegGroup;
 
-      // Cape Texture Builders & Fallbacks
-      function makePresetCapeCanvas(preset) {
+      function createFallbackSwordCanvas() {
         const c = document.createElement("canvas");
-        c.width = 64; c.height = 32;
+        c.width = 16;
+        c.height = 16;
         const ctx = c.getContext("2d");
-        if (preset === "migrator") {
-          ctx.fillStyle = "#8a1c14"; ctx.fillRect(0, 0, 64, 32);
-          ctx.fillStyle = "#e5a73b"; ctx.fillRect(4, 4, 4, 8); ctx.fillRect(3, 7, 6, 2);
-        } else if (preset === "cherry") {
-          ctx.fillStyle = "#f3b5cf"; ctx.fillRect(0, 0, 64, 32);
-          ctx.fillStyle = "#e06c9f"; ctx.fillRect(3, 3, 6, 6);
-        } else if (preset === "15th") {
-          ctx.fillStyle = "#2b6b2a"; ctx.fillRect(0, 0, 64, 32);
-          ctx.fillStyle = "#0c3b0c";
-          ctx.fillRect(4, 4, 1, 3); ctx.fillRect(7, 4, 1, 3);
-          ctx.fillRect(5, 6, 2, 3); ctx.fillRect(4, 8, 1, 3); ctx.fillRect(7, 8, 1, 3);
-        } else {
-          ctx.fillStyle = "#1e375a"; ctx.fillRect(0, 0, 64, 32);
-          ctx.fillStyle = "#d4af37"; ctx.fillRect(5, 5, 2, 6);
+        const put = (x, y, col) => {
+          ctx.fillStyle = col;
+          ctx.fillRect(x, y, 1, 1);
+        };
+        put(1, 14, "#4a3219"); put(2, 13, "#6b4823"); put(3, 12, "#6b4823");
+        put(2, 10, "#19766b"); put(3, 11, "#2cb5a3"); put(4, 11, "#19766b");
+        put(5, 12, "#2cb5a3"); put(5, 13, "#19766b"); put(4, 10, "#19766b");
+        for (let k = 5; k <= 13; k++) {
+          const y = 15 - k;
+          put(k, y, "#4aedd9");
+          put(k - 1, y, "#8bf7ea");
+          put(k, y + 1, "#22b8a6");
         }
+        put(14, 1, "#ffffff");
+        put(13, 1, "#8bf7ea");
+        put(14, 2, "#22b8a6");
         return c;
-      }
-
-      function createMCCapeBox(material) {
-        const geo = new THREE.BoxGeometry(10 * PX, 16 * PX, 1 * PX);
-        const uvAttr = geo.attributes.uv;
-        const regions = [
-          [11, 1, 1, 16],  // +X (left)
-          [0, 1, 1, 16],   // -X (right)
-          [1, 0, 10, 1],   // +Y (top)
-          [11, 0, 10, 1],  // -Y (bottom)
-          [12, 1, 10, 16], // +Z (inner face facing back)
-          [1, 1, 10, 16]   // -Z (outer back face)
-        ];
-        regions.forEach(([px, py, pw, ph], faceIdx) => {
-          const u0 = px / 64 + 0.001;
-          const u1 = (px + pw) / 64 - 0.001;
-          const v1 = 1 - py / 32 - 0.001;
-          const v0 = 1 - (py + ph) / 32 + 0.001;
-          const i = faceIdx * 4;
-          uvAttr.setXY(i + 0, u0, v1);
-          uvAttr.setXY(i + 1, u1, v1);
-          uvAttr.setXY(i + 2, u0, v0);
-          uvAttr.setXY(i + 3, u1, v0);
-        });
-        uvAttr.needsUpdate = true;
-        const mesh = new THREE.Mesh(geo, material);
-        mesh.castShadow = true;
-        return mesh;
-      }
-
-      function attachCapeMesh(capeTexture) {
-        if (capeGroup) playerRoot.remove(capeGroup);
-        if (!capeTexture) return;
-
-        capeGroup = new THREE.Group();
-        // Pivot at upper back of torso
-        capeGroup.position.set(0, 24 * PX, -2 * PX);
-
-        const capeMat = new THREE.MeshLambertMaterial({
-          map: capeTexture,
-          roughness: 0.9,
-          side: THREE.DoubleSide
-        });
-        const capeMesh = createMCCapeBox(capeMat);
-        // Position box so its top edge sits right at pivot
-        capeMesh.position.set(0, -8 * PX, -0.5 * PX);
-        capeGroup.add(capeMesh);
-        playerRoot.add(capeGroup);
-      }
-
-      async function resolveAndLoadCape() {
-        if (CAPE_SETTING === "none" || CAPE_SETTING === "false") return;
-
-        // Check if preset
-        if (["migrator", "cherry", "15th", "vanilla"].includes(CAPE_SETTING)) {
-          const c = makePresetCapeCanvas(CAPE_SETTING);
-          const t = new THREE.CanvasTexture(c);
-          t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter;
-          attachCapeMesh(t);
-          return;
-        }
-
-        // Check if direct URL or path
-        if (CAPE_SETTING.startsWith("http") || CAPE_SETTING.startsWith(".")) {
-          try {
-            const img = await loadCORSImage(cfg.cape);
-            const t = new THREE.Texture(img);
-            t.needsUpdate = true; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter;
-            attachCapeMesh(t);
-            return;
-          } catch {}
-        }
-
-        // Auto mode: query capes.dev for player's Mojang/OptiFine cape
-        try {
-          const res = await fetch(`https://api.capes.dev/load/${encodeURIComponent(MC_USERNAME)}`);
-          if (res.ok) {
-            const data = await res.json();
-            const capeUrl = data.minecraft?.imageUrl || data.optifine?.imageUrl || data.labymod?.imageUrl;
-            if (capeUrl) {
-              const img = await loadCORSImage(capeUrl);
-              const t = new THREE.Texture(img);
-              t.needsUpdate = true; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter;
-              attachCapeMesh(t);
-            }
-          }
-        } catch {}
       }
 
       function attachHeldItemFromCanvas(itemCanvas) {
@@ -953,19 +1166,24 @@
         const S = PX * 0.72;
         const pixelGeo = new THREE.BoxGeometry(S, S, S);
         const pixelMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+
         const itemMesh = new THREE.InstancedMesh(pixelGeo, pixelMat, pixels.length);
         itemMesh.castShadow = true;
 
         const dummy = new THREE.Object3D();
         const col = new THREE.Color();
+
         pixels.forEach((p, i) => {
           dummy.position.set((p.x - 3) * S, (p.y - 3) * S, 0);
           dummy.updateMatrix();
           itemMesh.setMatrixAt(i, dummy.matrix);
+
           col.setRGB(p.r / 255, p.g / 255, p.b / 255).convertSRGBToLinear();
           itemMesh.setColorAt(i, col);
         });
+
         itemMesh.instanceMatrix.needsUpdate = true;
+        if (itemMesh.instanceColor) itemMesh.instanceColor.needsUpdate = true;
 
         const itemHolder = new THREE.Group();
         itemHolder.name = "heldItem";
@@ -978,11 +1196,26 @@
         interactiveMeshes.push(itemMesh);
       }
 
+      let loadedItemCanvas = createFallbackSwordCanvas();
+      if (HELD_ITEM && HELD_ITEM !== "none") {
+        loadCORSImage(`${MC_ASSET_BASE}item/${HELD_ITEM}.png`)
+          .then((img) => {
+            const c = document.createElement("canvas");
+            c.width = 16;
+            c.height = 16;
+            c.getContext("2d").drawImage(img, 0, 0, 16, 16);
+            loadedItemCanvas = c;
+            attachHeldItemFromCanvas(loadedItemCanvas);
+          })
+          .catch(() => {});
+      }
+
       function createMCBox(uw, uh, ud, u, v, texW, texH, material) {
         const geo = new THREE.BoxGeometry(uw * PX, uh * PX, ud * PX);
         const uvAttr = geo.attributes.uv;
         const epsU = 0.002 / texW;
         const epsV = 0.002 / texH;
+
         const regions = [
           [u + ud + uw, v + ud, ud, uh],
           [u, v + ud, ud, uh],
@@ -991,25 +1224,36 @@
           [u + ud, v + ud, uw, uh],
           [u + ud + uw + ud, v + ud, uw, uh]
         ];
+
         regions.forEach(([px, py, pw, ph], faceIdx) => {
           const u0 = px / texW + epsU;
           const u1 = (px + pw) / texW - epsU;
           const v1 = 1 - py / texH - epsV;
           const v0 = 1 - (py + ph) / texH + epsV;
           const i = faceIdx * 4;
+
           if (faceIdx === 3) {
-            uvAttr.setXY(i + 0, u0, v0); uvAttr.setXY(i + 1, u1, v0); uvAttr.setXY(i + 2, u0, v1); uvAttr.setXY(i + 3, u1, v1);
+            uvAttr.setXY(i + 0, u0, v0);
+            uvAttr.setXY(i + 1, u1, v0);
+            uvAttr.setXY(i + 2, u0, v1);
+            uvAttr.setXY(i + 3, u1, v1);
           } else {
-            uvAttr.setXY(i + 0, u0, v1); uvAttr.setXY(i + 1, u1, v1); uvAttr.setXY(i + 2, u0, v0); uvAttr.setXY(i + 3, u1, v0);
+            uvAttr.setXY(i + 0, u0, v1);
+            uvAttr.setXY(i + 1, u1, v1);
+            uvAttr.setXY(i + 2, u0, v0);
+            uvAttr.setXY(i + 3, u1, v0);
           }
         });
         uvAttr.needsUpdate = true;
+
         const mesh = new THREE.Mesh(geo, material);
         mesh.castShadow = true;
+        mesh.receiveShadow = false;
         return mesh;
       }
 
       const unitPixelBoxGeo = new THREE.BoxGeometry(PX, PX, PX);
+
       function create3DOverlayLayer(skinData, texW, W, H, D, u, v, E = 0.35) {
         const cW = (W + 2 * E) / W;
         const cH = (H + 2 * E) / H;
@@ -1022,35 +1266,76 @@
             for (let px = 0; px < pw; px++) {
               const idx = ((texY + py) * texW + (texX + px)) * 4;
               if (skinData[idx + 3] >= 128) {
-                voxels.push({ ...mapFn(px, py), r: skinData[idx], g: skinData[idx + 1], b: skinData[idx + 2] });
+                voxels.push({
+                  ...mapFn(px, py),
+                  r: skinData[idx],
+                  g: skinData[idx + 1],
+                  b: skinData[idx + 2]
+                });
               }
             }
           }
         }
 
-        scanFace(u + D, v + D, W, H, (px, py) => ({ x: -(W / 2 + E) + (px + 0.5) * cW, y: +(H / 2 + E) - (py + 0.5) * cH, z: +(D / 2 + E) - T / 2, sx: cW, sy: cH, sz: T }));
-        scanFace(u + D + W + D, v + D, W, H, (px, py) => ({ x: +(W / 2 + E) - (px + 0.5) * cW, y: +(H / 2 + E) - (py + 0.5) * cH, z: -(D / 2 + E) + T / 2, sx: cW, sy: cH, sz: T }));
-        scanFace(u + D + W, v + D, D, H, (px, py) => ({ x: +(W / 2 + E) - T / 2, y: +(H / 2 + E) - (py + 0.5) * cH, z: +(D / 2 + E) - (px + 0.5) * cD, sx: T, sy: cH, sz: cD }));
-        scanFace(u, v + D, D, H, (px, py) => ({ x: -(W / 2 + E) + T / 2, y: +(H / 2 + E) - (py + 0.5) * cH, z: -(D / 2 + E) + (px + 0.5) * cD, sx: T, sy: cH, sz: cD }));
-        scanFace(u + D, v, W, D, (px, py) => ({ x: -(W / 2 + E) + (px + 0.5) * cW, y: +(H / 2 + E) - T / 2, z: -(D / 2 + E) + (py + 0.5) * cD, sx: cW, sy: T, sz: cD }));
-        scanFace(u + D + W, v, W, D, (px, py) => ({ x: -(W / 2 + E) + (px + 0.5) * cW, y: -(H / 2 + E) + T / 2, z: +(D / 2 + E) - (py + 0.5) * cD, sx: cW, sy: T, sz: cD }));
+        scanFace(u + D, v + D, W, H, (px, py) => ({
+          x: -(W / 2 + E) + (px + 0.5) * cW,
+          y: +(H / 2 + E) - (py + 0.5) * cH,
+          z: +(D / 2 + E) - T / 2,
+          sx: cW, sy: cH, sz: T
+        }));
+        scanFace(u + D + W + D, v + D, W, H, (px, py) => ({
+          x: +(W / 2 + E) - (px + 0.5) * cW,
+          y: +(H / 2 + E) - (py + 0.5) * cH,
+          z: -(D / 2 + E) + T / 2,
+          sx: cW, sy: cH, sz: T
+        }));
+        scanFace(u + D + W, v + D, D, H, (px, py) => ({
+          x: +(W / 2 + E) - T / 2,
+          y: +(H / 2 + E) - (py + 0.5) * cH,
+          z: +(D / 2 + E) - (px + 0.5) * cD,
+          sx: T, sy: cH, sz: cD
+        }));
+        scanFace(u, v + D, D, H, (px, py) => ({
+          x: -(W / 2 + E) + T / 2,
+          y: +(H / 2 + E) - (py + 0.5) * cH,
+          z: -(D / 2 + E) + (px + 0.5) * cD,
+          sx: T, sy: cH, sz: cD
+        }));
+        scanFace(u + D, v, W, D, (px, py) => ({
+          x: -(W / 2 + E) + (px + 0.5) * cW,
+          y: +(H / 2 + E) - T / 2,
+          z: -(D / 2 + E) + (py + 0.5) * cD,
+          sx: cW, sy: T, sz: cD
+        }));
+        scanFace(u + D + W, v, W, D, (px, py) => ({
+          x: -(W / 2 + E) + (px + 0.5) * cW,
+          y: -(H / 2 + E) + T / 2,
+          z: +(D / 2 + E) - (py + 0.5) * cD,
+          sx: cW, sy: T, sz: cD
+        }));
 
         if (!voxels.length) return null;
+
         const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
         const inst = new THREE.InstancedMesh(unitPixelBoxGeo, mat, voxels.length);
         inst.castShadow = true;
+        inst.receiveShadow = false;
 
         const dummy = new THREE.Object3D();
         const col = new THREE.Color();
+
         voxels.forEach((vInfo, i) => {
           dummy.position.set(vInfo.x * PX, vInfo.y * PX, vInfo.z * PX);
           dummy.scale.set(vInfo.sx, vInfo.sy, vInfo.sz);
           dummy.updateMatrix();
           inst.setMatrixAt(i, dummy.matrix);
+
           col.setRGB(vInfo.r / 255, vInfo.g / 255, vInfo.b / 255).convertSRGBToLinear();
           inst.setColorAt(i, col);
         });
+
         inst.instanceMatrix.needsUpdate = true;
+        if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
         return inst;
       }
 
@@ -1069,10 +1354,10 @@
         skinTexture.encoding = THREE.sRGBEncoding;
 
         const baseMat = new THREE.MeshLambertMaterial({ map: skinTexture });
+
         const armW = !isLegacy && isSlim ? 3 : 4;
         const armOffset = !isLegacy && isSlim ? 5.5 : 6;
 
-        // Legs
         rightLegGroup = new THREE.Group();
         rightLegGroup.position.set(-2 * PX, 12 * PX, 0);
         const rLeg = createMCBox(4, 12, 4, 0, 16, texW, texH, baseMat);
@@ -1080,7 +1365,10 @@
         rightLegGroup.add(rLeg);
         if (!isLegacy) {
           const rPants3D = create3DOverlayLayer(skinData, texW, 4, 12, 4, 0, 32, 0.3);
-          if (rPants3D) { rPants3D.position.y = -6 * PX; rightLegGroup.add(rPants3D); }
+          if (rPants3D) {
+            rPants3D.position.y = -6 * PX;
+            rightLegGroup.add(rPants3D);
+          }
         }
         playerRoot.add(rightLegGroup);
 
@@ -1091,30 +1379,36 @@
         leftLegGroup.add(lLeg);
         if (!isLegacy) {
           const lPants3D = create3DOverlayLayer(skinData, texW, 4, 12, 4, 0, 48, 0.3);
-          if (lPants3D) { lPants3D.position.y = -6 * PX; leftLegGroup.add(lPants3D); }
+          if (lPants3D) {
+            lPants3D.position.y = -6 * PX;
+            leftLegGroup.add(lPants3D);
+          }
         }
         playerRoot.add(leftLegGroup);
 
-        // Torso
         const torso = createMCBox(8, 12, 4, 16, 16, texW, texH, baseMat);
         torso.position.set(0, 18 * PX, 0);
         playerRoot.add(torso);
         if (!isLegacy) {
           const jacket3D = create3DOverlayLayer(skinData, texW, 8, 12, 4, 16, 32, 0.32);
-          if (jacket3D) { jacket3D.position.set(0, 18 * PX, 0); playerRoot.add(jacket3D); }
+          if (jacket3D) {
+            jacket3D.position.set(0, 18 * PX, 0);
+            playerRoot.add(jacket3D);
+          }
         }
 
-        // Head
         headGroup = new THREE.Group();
         headGroup.position.set(0, 24 * PX, 0);
         const head = createMCBox(8, 8, 8, 0, 0, texW, texH, baseMat);
         head.position.y = 4 * PX;
         headGroup.add(head);
         const hat3D = create3DOverlayLayer(skinData, texW, 8, 8, 8, 32, 0, 0.5);
-        if (hat3D) { hat3D.position.y = 4 * PX; headGroup.add(hat3D); }
+        if (hat3D) {
+          hat3D.position.y = 4 * PX;
+          headGroup.add(hat3D);
+        }
         playerRoot.add(headGroup);
 
-        // Arms
         rightArmGroup = new THREE.Group();
         rightArmGroup.position.set(-armOffset * PX, 22 * PX, 0);
         const rArm = createMCBox(armW, 12, 4, 40, 16, texW, texH, baseMat);
@@ -1122,7 +1416,10 @@
         rightArmGroup.add(rArm);
         if (!isLegacy) {
           const rSleeve3D = create3DOverlayLayer(skinData, texW, armW, 12, 4, 40, 32, 0.3);
-          if (rSleeve3D) { rSleeve3D.position.y = -4 * PX; rightArmGroup.add(rSleeve3D); }
+          if (rSleeve3D) {
+            rSleeve3D.position.y = -4 * PX;
+            rightArmGroup.add(rSleeve3D);
+          }
         }
         playerRoot.add(rightArmGroup);
 
@@ -1133,7 +1430,10 @@
         leftArmGroup.add(lArm);
         if (!isLegacy) {
           const lSleeve3D = create3DOverlayLayer(skinData, texW, armW, 12, 4, 48, 48, 0.3);
-          if (lSleeve3D) { lSleeve3D.position.y = -4 * PX; leftArmGroup.add(lSleeve3D); }
+          if (lSleeve3D) {
+            lSleeve3D.position.y = -4 * PX;
+            leftArmGroup.add(lSleeve3D);
+          }
         }
         playerRoot.add(leftArmGroup);
 
@@ -1141,34 +1441,39 @@
           if (obj.isMesh) interactiveMeshes.push(obj);
         });
 
-        // Attach Held Item & Cape
         if (HELD_ITEM && HELD_ITEM !== "none") {
-          loadCORSImage(`${MC_ASSET_BASE}item/${HELD_ITEM}.png`)
-            .then((img) => {
-              const c = document.createElement("canvas");
-              c.width = 16; c.height = 16;
-              c.getContext("2d").drawImage(img, 0, 0, 16, 16);
-              attachHeldItemFromCanvas(c);
-            })
-            .catch(() => {});
+          attachHeldItemFromCanvas(loadedItemCanvas);
         }
-        resolveAndLoadCape();
       }
 
       function createFallbackSkinCanvas() {
         const c = document.createElement("canvas");
-        c.width = 64; c.height = 64;
+        c.width = 64;
+        c.height = 64;
         const ctx = c.getContext("2d");
-        ctx.fillStyle = "#f1c27d"; ctx.fillRect(0, 0, 32, 16);
-        ctx.fillStyle = "#291d16"; ctx.fillRect(8, 8, 8, 3);
-        ctx.fillStyle = "#ffffff"; ctx.fillRect(9, 11, 2, 1); ctx.fillRect(13, 11, 2, 1);
-        ctx.fillStyle = "#0ea5e9"; ctx.fillRect(16, 16, 24, 16);
-        ctx.fillStyle = "#0284c7"; ctx.fillRect(40, 16, 16, 16); ctx.fillRect(32, 48, 16, 16);
-        ctx.fillStyle = "#1e293b"; ctx.fillRect(0, 16, 16, 16); ctx.fillRect(16, 48, 16, 16);
+        ctx.fillStyle = "#f1c27d";
+        ctx.fillRect(0, 0, 32, 16);
+        ctx.fillStyle = "#291d16";
+        ctx.fillRect(8, 8, 8, 3);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(9, 11, 2, 1);
+        ctx.fillRect(13, 11, 2, 1);
+        ctx.fillStyle = "#38bdf8";
+        ctx.fillRect(10, 11, 1, 1);
+        ctx.fillRect(13, 11, 1, 1);
+        ctx.fillStyle = "#0ea5e9";
+        ctx.fillRect(16, 16, 24, 16);
+        ctx.fillStyle = "#0284c7";
+        ctx.fillRect(40, 16, 16, 16);
+        ctx.fillRect(32, 48, 16, 16);
+        ctx.fillStyle = "#1e293b";
+        ctx.fillRect(0, 16, 16, 16);
+        ctx.fillRect(16, 48, 16, 16);
         return c;
       }
 
-      buildPlayerModel(createFallbackSkinCanvas(), false);
+      const fallbackCanvas = createFallbackSkinCanvas();
+      buildPlayerModel(fallbackCanvas, false);
 
       (async () => {
         const safeUser = encodeURIComponent(MC_USERNAME);
@@ -1179,23 +1484,32 @@
           try {
             img = await loadCORSImage(`https://minotar.net/skin/${safeUser}`);
           } catch {
+            updateFaviconFromSkin(fallbackCanvas);
             return;
           }
         }
+
         const probe = document.createElement("canvas");
-        probe.width = img.width; probe.height = img.height;
+        probe.width = img.width;
+        probe.height = img.height;
         const pCtx = probe.getContext("2d");
         pCtx.drawImage(img, 0, 0);
 
         let isSlim = false;
         if (img.width === 64 && img.height === 64) {
-          isSlim = pCtx.getImageData(54, 20, 1, 1).data[3] === 0 && pCtx.getImageData(55, 20, 1, 1).data[3] === 0;
+          isSlim =
+            pCtx.getImageData(54, 20, 1, 1).data[3] === 0 &&
+            pCtx.getImageData(55, 20, 1, 1).data[3] === 0 &&
+            pCtx.getImageData(54, 26, 1, 1).data[3] === 0 &&
+            pCtx.getImageData(55, 26, 1, 1).data[3] === 0;
         }
+
+        updateFaviconFromSkin(probe);
         buildPlayerModel(probe, isSlim);
       })();
 
       /* ==========================================================
-         10. CAMERA & CONTROLLER
+         10. CAMERA CONTROLLER & INTERACTION
          ========================================================== */
       let mouseNDC = { x: 0, y: 0 };
 
@@ -1207,7 +1521,9 @@
       }
 
       window.addEventListener("keydown", (e) => {
-        if (e.key === "Escape" && isZoomedSign) setSignZoom(false);
+        if (e.key === "Escape" && isZoomedSign) {
+          setSignZoom(false);
+        }
       });
 
       function updateCamera() {
@@ -1219,26 +1535,35 @@
           const dirX = Math.sin(signGroup.rotation.y);
           const dirZ = Math.cos(signGroup.rotation.y);
           const zoomDist = isMobile ? 2.7 : 2.15;
+
           targetLookX = signGroup.position.x;
           targetLookY = signGroup.position.y + 16 * S_PX;
           targetLookZ = signGroup.position.z;
+
           targetCamX = signGroup.position.x + dirX * zoomDist;
           targetCamZ = signGroup.position.z + dirZ * zoomDist;
-          targetCamY = signGroup.position.y + 17 * S_PX;
+          const groundUnderCam = getH(Math.round(targetCamX), Math.round(targetCamZ), SIGN_GROUND_Y);
+          targetCamY = Math.max(signGroup.position.y + 17 * S_PX, groundUnderCam + 1.0);
         } else {
-          targetCamX = (isMobile ? PLAYER_X - 0.6 : PLAYER_X - 1.55) + mouseNDC.x * 0.18;
-          targetCamY = (isMobile ? OVERLOOK_Y + 2.3 : OVERLOOK_Y + 1.85) - mouseNDC.y * 0.12;
-          targetCamZ = isMobile ? PLAYER_Z + 6.6 : PLAYER_Z + 5.1;
-          targetLookX = isMobile ? PLAYER_X - 0.6 : PLAYER_X - 1.45;
-          targetLookY = isMobile ? OVERLOOK_Y + 1.9 : OVERLOOK_Y + 1.55;
-          targetLookZ = PLAYER_Z;
+          const pose = getDefaultCameraPose();
+          targetCamX = pose.camX + mouseNDC.x * 0.18;
+          targetCamY = pose.camY - mouseNDC.y * 0.12;
+          targetCamZ = pose.camZ;
+          targetLookX = pose.lookX;
+          targetLookY = pose.lookY;
+          targetLookZ = pose.lookZ;
         }
 
         const speed = isZoomedSign ? 0.085 : 0.07;
         camera.position.x += (targetCamX - camera.position.x) * speed;
         camera.position.y += (targetCamY - camera.position.y) * speed;
         camera.position.z += (targetCamZ - camera.position.z) * speed;
-        camera.lookAt(targetLookX, targetLookY, targetLookZ);
+
+        currentLookAt.x += (targetLookX - currentLookAt.x) * speed;
+        currentLookAt.y += (targetLookY - currentLookAt.y) * speed;
+        currentLookAt.z += (targetLookZ - currentLookAt.z) * speed;
+
+        camera.lookAt(currentLookAt);
       }
 
       const raycaster = new THREE.Raycaster();
@@ -1302,28 +1627,41 @@
         pointerDownTarget = null;
         isDraggingModel = false;
 
+        isHoveringModel = !isZoomedSign && hitTest(e.clientX, e.clientY, interactiveMeshes);
+        const hoveringSignNow = !isHoveringModel && hitTest(e.clientX, e.clientY, signInteractiveMeshes);
+        if (hoveringSignNow !== isHoveringSign) {
+          isHoveringSign = hoveringSignNow;
+          redrawSignTexture();
+        }
+        canvas.style.cursor = isHoveringModel ? "grab" : (isHoveringSign ? "pointer" : "default");
+
         if (dist < 6) {
           if (target === "player" && !isZoomedSign && SOCIAL_URL) {
             window.location.href = SOCIAL_URL;
           } else if (target === "sign" && hitTest(e.clientX, e.clientY, signInteractiveMeshes)) {
-            if (!isZoomedSign) setSignZoom(true);
-            else window.open(_SIGN_CORE.url, "_blank", "noopener,noreferrer");
+            if (!isZoomedSign) {
+              setSignZoom(true);
+            } else {
+              window.open(_SIGN_CORE.url, "_blank", "noopener,noreferrer");
+            }
           }
         }
       });
 
       /* ==========================================================
-         11. RENDER LOOP (WITH ANIMATED CAPE SWING)
+         11. RENDER LOOP (Gated on Sign Integrity)
          ========================================================== */
       const clock = new THREE.Clock();
       const WALK_DURATION = 1.55;
 
       renderer.setAnimationLoop(() => {
         if (!verifySignIntegrity()) return;
+
         const t = clock.getElapsedTime();
 
         if (!walkComplete) {
           const p = Math.min(1, t / WALK_DURATION);
+
           playerRoot.position.x = THREE.MathUtils.lerp(WALK_START_X, PLAYER_X, p);
           playerRoot.position.z = THREE.MathUtils.lerp(WALK_START_Z, PLAYER_Z, p);
           playerRoot.position.y = OVERLOOK_Y + 0.5;
@@ -1335,22 +1673,26 @@
             leftLegGroup.rotation.x = -swing * 0.78;
             rightArmGroup.rotation.x = -0.18 - swing * 0.48;
             leftArmGroup.rotation.x = swing * 0.64;
-          }
-
-          // Cape flutters and swings back in the wind while walking forward!
-          if (capeGroup) {
-            capeGroup.rotation.x = -0.42 - Math.abs(swing) * 0.28;
-            capeGroup.rotation.z = Math.sin(p * Math.PI * 2.5) * 0.05;
+            rightArmGroup.rotation.z = 0.04;
+            leftArmGroup.rotation.z = -0.04;
           }
 
           if (headGroup) {
             const headTargetDelta = IDLE_ANGLE - WALK_ANGLE;
-            headGroup.rotation.y = p > 0.78 ? headTargetDelta * (1 - (p - 0.78) / 0.22) : (p > 0.6 ? headTargetDelta * ((p - 0.6) / 0.18) : 0);
+            if (p > 0.60 && p <= 0.78) {
+              headGroup.rotation.y = headTargetDelta * ((p - 0.60) / 0.18);
+            } else if (p > 0.78) {
+              headGroup.rotation.y = headTargetDelta * (1 - (p - 0.78) / 0.22);
+            } else {
+              headGroup.rotation.y = 0;
+            }
+            headGroup.rotation.x = 0;
           }
 
           if (p > 0.78) {
-            const tt = (p - 0.78) / 0.22;
-            playerRoot.rotation.y = THREE.MathUtils.lerp(WALK_ANGLE, IDLE_ANGLE, tt * tt * (3 - 2 * tt));
+            const turnT = (p - 0.78) / 0.22;
+            const smoothTurn = turnT * turnT * (3 - 2 * turnT);
+            playerRoot.rotation.y = THREE.MathUtils.lerp(WALK_ANGLE, IDLE_ANGLE, smoothTurn);
           } else {
             playerRoot.rotation.y = WALK_ANGLE;
           }
@@ -1360,7 +1702,9 @@
             playerRoot.position.set(PLAYER_X, OVERLOOK_Y + 0.5, PLAYER_Z);
             playerRoot.rotation.y = IDLE_ANGLE;
             if (rightLegGroup && leftLegGroup && headGroup) {
-              rightLegGroup.rotation.x = 0; leftLegGroup.rotation.x = 0; headGroup.rotation.y = 0;
+              rightLegGroup.rotation.x = 0;
+              leftLegGroup.rotation.x = 0;
+              headGroup.rotation.y = 0;
             }
           }
         } else {
@@ -1376,11 +1720,9 @@
             rightArmGroup.rotation.x = -0.22 + Math.sin(t * 1.2) * 0.035;
             leftArmGroup.rotation.x = -Math.sin(t * 1.2) * 0.035;
           }
-
-          // Cape idle breathing flutter
-          if (capeGroup) {
-            capeGroup.rotation.x = -0.14 + Math.sin(t * 1.5) * 0.035;
-            capeGroup.rotation.z = Math.sin(t * 1.1) * 0.015;
+          if (rightLegGroup && leftLegGroup) {
+            rightLegGroup.rotation.x = 0;
+            leftLegGroup.rotation.x = 0;
           }
 
           if (!isDraggingModel && Math.abs(rotVelocity) > 0.0004) {
@@ -1388,6 +1730,13 @@
             rotVelocity *= 0.93;
           }
         }
+
+        const hoverBoost = isHoveringModel ? (IS_DAY ? 0.2 : 0.45) : 0;
+        torchLights.forEach((tl) => {
+          const flicker = Math.sin(t * 7.5 + tl.phase) * 0.08 + Math.sin(t * 13.0 + tl.phase) * 0.04;
+          tl.light.intensity = tl.baseInt + hoverBoost + flicker;
+          tl.glowSprite.material.opacity = (IS_DAY ? 0.25 : 0.52) + hoverBoost * 0.25 + flicker * 0.25;
+        });
 
         updateCamera();
         renderer.render(scene, camera);
