@@ -19,6 +19,7 @@
     "Line 2 (u can add more)"
   ],
   "heldItem": "ender_pearl",
+  "cape": "auto",
   "time": "day",
   "renderChunks": 12
 }
