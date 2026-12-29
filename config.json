@@ -9,5 +9,6 @@
   ],
   "heldItem": "ender_pearl",
   "time": "day",
+  "cape": "auto",
   "renderChunks": 12
 }
